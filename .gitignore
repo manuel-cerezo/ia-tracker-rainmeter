@@ -1,0 +1,6 @@
+# Datos y configuracion locales de cada equipo
+IA-Tracker/@Resources/vars.txt
+IA-Tracker/@Resources/vars.txt.tmp
+IA-Tracker/@Resources/.env
+IA-Tracker/@Resources/logos/*.png
+*.log
