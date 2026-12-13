@@ -37,15 +37,21 @@ const execute = promisify(execFile);
 const finite = (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0);
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
 const pad = (value) => String(value).padStart(2, '0');
-// Dia natural en la zona horaria del equipo, igual que os.date() en Lua.
-const dayKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+const dayFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'
+});
+const dayKey = (date) => {
+  const parts = dayFormat.formatToParts(date);
+  return ['year', 'month', 'day'].map((type) => parts.find((part) => part.type === type).value).join('-');
+};
 
 function lastDays(count, now = new Date()) {
   const days = [];
+  const today = dayKey(now);
   for (let offset = count - 1; offset >= 0; offset -= 1) {
-    const date = new Date(now);
-    date.setDate(date.getDate() - offset);
-    days.push(dayKey(date));
+    const date = new Date(`${today}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() - offset);
+    days.push(date.toISOString().slice(0, 10));
   }
   return days;
 }
@@ -322,10 +328,7 @@ const now = new Date();
 const days30 = lastDays(30, now);
 const today = days30.at(-1);
 const days7 = days30.slice(-7);
-const firstDay = new Date(now);
-firstDay.setDate(firstDay.getDate() - 30);
-firstDay.setHours(0, 0, 0, 0);
-const since = firstDay.getTime();
+const since = Date.parse(`${days30[0]}T00:00:00Z`) - 86_400_000;
 
 const [claudeLimits, codexLimits, openLimits, claude, codex, opencode] = await Promise.all([
   claudeQuota(),

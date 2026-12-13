@@ -85,7 +85,8 @@ pueden cambiar o dejar de funcionar sin aviso. Si una lectura falla, esa fila
 se queda en «-» y el resto sigue funcionando. Si la cuota de Claude no aparece,
 vuelve a iniciar sesión en Claude Code; si es la de Codex, ejecuta `codex login`.
 
-Los días se cuentan en la zona horaria de tu equipo.
+Los días se cuentan siempre en Europe/Madrid, incluidos los cambios de hora.
+Hoy y los últimos 7 y 30 días usan ese mismo calendario.
 
 ## Estructura
 
