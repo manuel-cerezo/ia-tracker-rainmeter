@@ -55,6 +55,46 @@ node "IA-Tracker/@Resources/ia-usage.mjs"
 Imprime las mismas líneas que escribe en `@Resources\vars.txt`: solo números,
 fechas de reinicio y la hora de la última lectura.
 
+## Ocultar y mostrar
+
+Windows 11 ya no deja meter un widget dentro de la barra de tareas (las
+*deskbands* desaparecieron), así que IA-Tracker funciona como un panel que se
+muestra y se oculta:
+
+- **Botón «–»** en la esquina superior derecha: oculta el widget con un
+  fundido. Sigue funcionando por detrás y actualizándose.
+- **Acceso directo** que alterna mostrar y ocultar, con el icono del widget y
+  el atajo **Ctrl+Alt+I**. Créalo con el script incluido, desde la carpeta de
+  la skin ya instalada:
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Documents\Rainmeter\Skins\IA-Tracker\@Resources\crear-acceso-directo.ps1"
+  ```
+
+  El script busca `Rainmeter.exe` en el registro y en Program Files, y crea
+  `IA-Tracker.lnk` en el menú Inicio con `Rainmeter.exe [!ToggleFade "IA-Tracker"]`.
+  Con una instalación portable, pásale `-RainmeterPath "...\Rainmeter.exe"`;
+  para otro atajo, `-Hotkey "CTRL+ALT+U"`, y sin atajo, `-NoHotkey`.
+- **Anclarlo a la barra de tareas**: busca «IA-Tracker» en el menú Inicio,
+  clic derecho y **Anclar a la barra de tareas**. Windows 11 no permite
+  hacerlo desde un script. Un clic en el icono anclado muestra u oculta el
+  widget.
+
+Para que el widget arranque oculto y solo aparezca con el acceso directo, pon
+`StartHidden=1` en la sección `[Variables]` de `IA-Tracker.ini` y refresca la
+skin. Viene desactivado (`StartHidden=0`) para que, al instalarlo, lo veas a
+la primera. Créate antes el acceso directo: si lo ocultas sin él, vuelve a
+mostrarlo con `"C:\Program Files\Rainmeter\Rainmeter.exe" [!Show "IA-Tracker"]`.
+
+**Posición Z recomendada: «Topmost»**, en el menú contextual del widget
+(*Settings > Position*). Visible queda delante del resto de ventanas, pero ya
+no se impone sobre los juegos y vídeos a pantalla completa como hace
+«Stay topmost».
+
+Si lanzas bangs de Rainmeter desde una terminal o un agente aislado (*sandbox*),
+pueden abrir una instancia nueva de Rainmeter en lugar de hablar con la que ya
+está en marcha. Ejecútalos fuera del sandbox.
+
 ## Cuota de OpenCode Go
 
 La app de OpenCode expone sus límites en un servidor local cuyo puerto cambia
@@ -96,6 +136,8 @@ IA-Tracker/
 └── @Resources/
     ├── ia-usage.mjs       recolector (Node): escribe vars.txt
     ├── update.lua         lee vars.txt y pinta la skin
+    ├── crear-acceso-directo.ps1  acceso directo para mostrar u ocultar
+    ├── ia-tracker.ico     icono del acceso directo
     ├── .env.example       configuración opcional
     └── logos/             PNG de cada proveedor (no incluidos)
 ```
