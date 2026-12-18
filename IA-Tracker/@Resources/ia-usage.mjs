@@ -37,9 +37,19 @@ const execute = promisify(execFile);
 const finite = (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0);
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
 const pad = (value) => String(value).padStart(2, '0');
-const dayFormat = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'
-});
+// Zona horaria con la que se cortan los dias. IA_TRACKER_TZ=system usa la del equipo.
+// Una zona no valida no rompe el widget: se vuelve a Europe/Madrid.
+const dayFormatFor = (timeZone) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+let dayFormat;
+try {
+  const wanted = process.env.IA_TRACKER_TZ?.trim();
+  dayFormat = dayFormatFor(
+    wanted === 'system' ? Intl.DateTimeFormat().resolvedOptions().timeZone : wanted || 'Europe/Madrid'
+  );
+} catch {
+  dayFormat = dayFormatFor('Europe/Madrid');
+}
 const dayKey = (date) => {
   const parts = dayFormat.formatToParts(date);
   return ['year', 'month', 'day'].map((type) => parts.find((part) => part.type === type).value).join('-');
