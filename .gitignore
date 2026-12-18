@@ -4,3 +4,8 @@ IA-Tracker/@Resources/vars.txt.tmp
 IA-Tracker/@Resources/.env
 IA-Tracker/@Resources/logos/*.png
 *.log
+
+# Salidas del CLI y del empaquetado
+dist/
+ia-tracker.html
+node_modules/

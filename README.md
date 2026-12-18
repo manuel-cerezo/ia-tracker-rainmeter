@@ -9,6 +9,11 @@ para las cuotas, las mismas credenciales que ya guardan Claude Code y Codex al
 iniciar sesión. El recolector solo lee esas credenciales; no las modifica, no
 las registra y no las envía a ningún sitio salvo a la API del propio proveedor.
 
+Incluye también un **CLI** (`ia-tracker`) que funciona en Windows, macOS y
+Linux sin Rainmeter: resumen en la terminal, coste estimado por modelo,
+exportación a JSON y un informe HTML con un mapa de calor diario. Ver
+[Informe y coste con el CLI](#informe-y-coste-con-el-cli).
+
 La historia de cómo está hecho, con el detalle de los anillos, el gráfico y el
 hover: [Cómo hice el widget de Rainmeter «IA-Tracker»](https://manuelcerezo.com/blog/widget-rainmeter-ia-tracker).
 
@@ -37,6 +42,12 @@ hover: [Cómo hice el widget de Rainmeter «IA-Tracker»](https://manuelcerezo.c
 Las tarjetas de las herramientas que no uses se quedan en «-».
 
 ## Instalación
+
+Con el instalador: genera el paquete con `npm run build:rmskin` (o descárgalo
+de una release cuando la haya) y ábrelo con doble clic. Rainmeter copia la skin
+y la carga. Después sigue desde el paso 2.
+
+A mano:
 
 1. Copia la carpeta `IA-Tracker` en `Documentos\Rainmeter\Skins\`.
 2. Añade los logos en `IA-Tracker\@Resources\logos\` (opcional; ver
@@ -125,8 +136,54 @@ pueden cambiar o dejar de funcionar sin aviso. Si una lectura falla, esa fila
 se queda en «-» y el resto sigue funcionando. Si la cuota de Claude no aparece,
 vuelve a iniciar sesión en Claude Code; si es la de Codex, ejecuta `codex login`.
 
-Los días se cuentan siempre en Europe/Madrid, incluidos los cambios de hora.
-Hoy y los últimos 7 y 30 días usan ese mismo calendario.
+Los días se cuentan en Europe/Madrid, incluidos los cambios de hora. Para usar
+otra zona, pon `IA_TRACKER_TZ` en `@Resources\.env` (una zona IANA como
+`America/Mexico_City`, o `system` para la del equipo). Hoy y los últimos 7 y
+30 días usan ese mismo calendario.
+
+## Informe y coste con el CLI
+
+`ia-tracker` lee las mismas sesiones locales que el widget, más las de
+**Gemini CLI**, y no necesita Rainmeter ni credenciales: solo lee tokens, la
+hora y el nombre del modelo. Nunca el texto de los mensajes, las rutas de los
+proyectos ni los ids de sesión. Necesita Node 22.13 o posterior.
+
+```sh
+# Sin instalar nada, desde GitHub
+npx github:manuel-cerezo/ia-tracker-rainmeter
+
+# O desde un clon del repo
+node cli/bin/ia-tracker.mjs
+```
+
+| Orden | Qué hace |
+| --- | --- |
+| `ia-tracker` | Resumen por herramienta (hoy, 7 y 30 días) y por modelo, con coste estimado |
+| `ia-tracker daily` | Tokens por día y herramienta |
+| `ia-tracker html --open` | Informe `ia-tracker.html` con un mapa de calor de los últimos 365 días |
+| `ia-tracker json -o uso.json` | Agregados diarios en JSON (esquema `ia-tracker/usage@1`) |
+
+Opciones comunes: `--days N`, `--tz Europe/Madrid` (por defecto la del
+sistema), `--providers claude,codex`, `--prices mi-tabla.json` y `--demo`
+para ver el informe con datos inventados.
+
+El **coste** es una estimación a precio de lista de la API, con la tabla de
+[`cli/src/prices.json`](cli/src/prices.json): lo que costarían esos tokens
+pagando por uso, no lo que pagas con una suscripción. Los modelos que no están
+en la tabla cuentan tokens pero no coste, y se listan aparte. Para corregir o
+ampliar precios, pasa `--prices` con un JSON en el mismo formato o con el de
+[LiteLLM](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json).
+Si OpenCode ya trae el coste de una respuesta, se usa ese.
+
+| Herramienta | Fuente |
+| --- | --- |
+| Claude Code | `~/.claude/projects/**/*.jsonl` (o `CLAUDE_CONFIG_DIR`) |
+| Codex | `~/.codex/sessions` y `archived_sessions` (o `CODEX_HOME`) |
+| OpenCode | `~/.local/share/opencode/opencode.db` (o `OPENCODE_DB_PATH`) |
+| Gemini CLI | `~/.gemini/tmp/*/chats/*.json` (o `GEMINI_DIR`) |
+
+Pruebas: `npm test` (usa datos inventados en un directorio temporal). Las
+ideas para las siguientes versiones están en [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Estructura
 
@@ -140,6 +197,12 @@ IA-Tracker/
     ├── ia-tracker.ico     icono del acceso directo
     ├── .env.example       configuración opcional
     └── logos/             PNG de cada proveedor (no incluidos)
+cli/
+├── bin/ia-tracker.mjs     el CLI
+├── src/                   recolectores, precios, agregado, HTML y terminal
+└── test/                  pruebas con datos inventados (node --test)
+tools/build-rmskin.mjs     empaqueta la skin como .rmskin
+docs/ROADMAP.md            ideas priorizadas
 ```
 
 ## Licencia

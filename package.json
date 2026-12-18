@@ -1,0 +1,27 @@
+{
+  "name": "ia-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tu uso de agentes de IA (Claude Code, Codex, OpenCode, Gemini CLI) leído de tu propio equipo: resumen, JSON y mapa de calor HTML, más el widget de Rainmeter.",
+  "type": "module",
+  "bin": {
+    "ia-tracker": "cli/bin/ia-tracker.mjs"
+  },
+  "files": [
+    "cli/bin",
+    "cli/src"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "node --test \"cli/test/*.test.mjs\"",
+    "demo": "node cli/bin/ia-tracker.mjs html --demo -o dist/demo.html",
+    "build:rmskin": "node tools/build-rmskin.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/manuel-cerezo/ia-tracker-rainmeter.git"
+  },
+  "license": "MIT"
+}
