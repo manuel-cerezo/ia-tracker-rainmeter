@@ -25,8 +25,12 @@ hover: [Cómo hice el widget de Rainmeter «IA-Tracker»](https://manuelcerezo.c
 - Los *banked resets* de Codex, cuando tienes alguno disponible.
 - Un gráfico de barras apiladas con los tokens de los últimos 30 días, con el
   detalle de cada día al pasar el ratón.
-- La franja de hoy y un aviso de «ritmo alto» si vas gastando la cuota más
-  rápido de lo que avanza la ventana.
+- Arriba, el total de tokens de hoy, 7 y 30 días y, si se conoce, lo que
+  costaría ese uso a precio de API.
+- Una fila por equipo con lo que ha gastado cada uno (ver
+  [Varios equipos](#varios-equipos)).
+- Un aviso de «ritmo alto» si vas gastando la cuota más rápido de lo que avanza
+  la ventana.
 
 ## Requisitos
 
@@ -141,6 +145,29 @@ otra zona, pon `IA_TRACKER_TZ` en `@Resources\.env` (una zona IANA como
 `America/Mexico_City`, o `system` para la del equipo). Hoy y los últimos 7 y
 30 días usan ese mismo calendario.
 
+## Varios equipos
+
+Si usas las herramientas en más de un equipo y tienes una web que reúne sus
+datos en un JSON (por ejemplo, un Worker que recibe lo que manda cada equipo),
+el widget puede leerla en lugar de las sesiones locales. Pon en
+`@Resources\.env`:
+
+```ini
+IA_TRACKER_API_URL=https://ejemplo.com/api/ai/usage
+IA_TRACKER_DEVICES=pc-casa|Sobremesa|este PC|180; servidor|Servidor||45
+```
+
+Cada equipo va como `id|Nombre|nota|minutos`. Los minutos son el tiempo sin
+datos nuevos a partir del cual el equipo se muestra como apagado: con el
+último dato que llegó y su hora, en gris, nunca como cero. Si la web no
+responde, el widget conserva lo último que leyó y avisa de que no hay conexión.
+El formato que espera está descrito al principio de
+`@Resources\ia-usage-api.mjs`.
+
+Las cuotas siguen siendo de tu cuenta, no de cada equipo. Los nombres de las
+ventanas salen de su duración (5 h, Semana o Mes), no de la etiqueta que manda
+el proveedor.
+
 ## Informe y coste con el CLI
 
 `ia-tracker` lee las mismas sesiones locales que el widget, más las de
@@ -192,6 +219,8 @@ IA-Tracker/
 ├── IA-Tracker.ini         la skin: medidas y meters
 └── @Resources/
     ├── ia-usage.mjs       recolector (Node): escribe vars.txt
+    ├── ia-usage-api.mjs   modo «varios equipos»: lee una web en lugar del equipo
+    ├── vars-format.mjs    formato de vars.txt, común a los dos modos
     ├── update.lua         lee vars.txt y pinta la skin
     ├── crear-acceso-directo.ps1  acceso directo para mostrar u ocultar
     ├── ia-tracker.ico     icono del acceso directo

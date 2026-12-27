@@ -7,13 +7,14 @@
 // este proceso salvo hacia la API oficial de cada proveedor.
 import { execFile } from 'node:child_process';
 import { createReadStream } from 'node:fs';
-import { readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import * as zlib from 'node:zlib';
+import { formatVars, hhmm, windowName, writeVars } from './vars-format.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -36,7 +37,6 @@ const execute = promisify(execFile);
 // ---------- utilidades ----------
 const finite = (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0);
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
-const pad = (value) => String(value).padStart(2, '0');
 // Zona horaria con la que se cortan los dias. IA_TRACKER_TZ=system usa la del equipo.
 // Una zona no valida no rompe el widget: se vuelve a Europe/Madrid.
 const dayFormatFor = (timeZone) =>
@@ -49,6 +49,21 @@ try {
   );
 } catch {
   dayFormat = dayFormatFor('Europe/Madrid');
+}
+const TIME_ZONE = dayFormat.resolvedOptions().timeZone;
+
+// Modo API: si .env trae IA_TRACKER_API_URL, los datos salen de esa web (que
+// puede reunir varios equipos) en lugar de las sesiones de este.
+if (process.env.IA_TRACKER_API_URL) {
+  const { parseDevices, run } = await import('./ia-usage-api.mjs');
+  await run({
+    url: process.env.IA_TRACKER_API_URL,
+    out: OUT,
+    timeZone: TIME_ZONE,
+    devices: parseDevices(process.env.IA_TRACKER_DEVICES),
+    infoUrl: process.env.IA_TRACKER_INFO_URL || ''
+  });
+  process.exit(0);
 }
 const dayKey = (date) => {
   const parts = dayFormat.formatToParts(date);
@@ -155,7 +170,9 @@ async function codexQuota() {
       authorization: `Bearer ${token}`,
       'user-agent': 'codex_cli_rs'
     });
-    const read = (value) => (value ? quotaWindow(value.used_percent, finite(value.reset_at)) : null);
+    // limit_window_seconds dice la duracion real de la ventana (no siempre es 5 h).
+    const read = (value) =>
+      value ? { ...quotaWindow(value.used_percent, finite(value.reset_at)), minutes: finite(value.limit_window_seconds) / 60 } : null;
     const banked = usage?.rate_limit_reset_credits?.available_count;
     return {
       five: read(usage?.rate_limit?.primary_window),
@@ -350,35 +367,53 @@ const [claudeLimits, codexLimits, openLimits, claude, codex, opencode] = await P
 ]);
 
 const sum = (source, keys) => Math.round(keys.reduce((total, key) => total + (source[key] ?? 0), 0));
-const left = (value) => value?.left ?? '';
-const reset = (value) => value?.reset ?? '';
 
-const lines = [
-  `TodayClaude=${sum(claude, [today])}`,
-  `ClaudeWeekLeft=${left(claudeLimits?.week)}`,
-  `ClaudeWeekReset=${reset(claudeLimits?.week)}`,
-  `Claude5hLeft=${left(claudeLimits?.five)}`,
-  `Claude5hReset=${reset(claudeLimits?.five)}`,
-  `TodayCodex=${sum(codex, [today])}`,
-  `CodexWeekLeft=${left(codexLimits?.week)}`,
-  `CodexWeekReset=${reset(codexLimits?.week)}`,
-  `Codex5hLeft=${left(codexLimits?.five)}`,
-  `Codex5hReset=${reset(codexLimits?.five)}`,
-  `CodexBanked=${codexLimits?.banked ?? 0}`,
-  `GLMToday=${sum(opencode, [today])}`,
-  `GLMWeek=${sum(opencode, days7)}`,
-  `OpenRollLeft=${left(openLimits?.roll)}`,
-  `OpenRollReset=${reset(openLimits?.roll)}`,
-  `OpenWeekLeft=${left(openLimits?.week)}`,
-  `OpenWeekReset=${reset(openLimits?.week)}`,
-  `OpenMonthLeft=${left(openLimits?.month)}`,
-  `OpenMonthReset=${reset(openLimits?.month)}`,
-  // DayNN = claude,codex,opencode (Day30 es hoy)
-  ...days30.map((day, index) => `Day${pad(index + 1)}=${sum(claude, [day])},${sum(codex, [day])},${sum(opencode, [day])}`),
-  `Updated=${now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`
-];
+// Ventanas de cuota en el formato comun: { name, minutes, left, reset (ms) }.
+function windowsOf(limits, defaults) {
+  if (!limits) return null;
+  const windows = [];
+  for (const [key, fallbackMinutes] of Object.entries(defaults)) {
+    const value = limits[key];
+    if (!value) continue;
+    const minutes = value.minutes || fallbackMinutes;
+    windows.push({ name: windowName(minutes), minutes, left: value.left, reset: value.reset ? value.reset * 1000 : NaN });
+  }
+  return { windows, at: now.getTime(), banked: limits.banked ?? 0 };
+}
 
-// Escritura atomica: Lua nunca lee un fichero a medio escribir.
-await writeFile(`${OUT}.tmp`, lines.join('\n'), 'utf8');
-await rename(`${OUT}.tmp`, OUT);
-console.log(lines.join('\n'));
+const daySeries = days30.map((day) => ({
+  claude: sum(claude, [day]),
+  codex: sum(codex, [day]),
+  opencode: sum(opencode, [day]),
+  tintero: 0
+}));
+const total = (keys) => sum(claude, keys) + sum(codex, keys) + sum(opencode, keys);
+
+const text = formatVars({
+  quotas: {
+    claude: windowsOf(claudeLimits, { five: 300, week: 10_080 }),
+    codex: windowsOf(codexLimits, { five: 300, week: 10_080 }),
+    opencode: windowsOf(openLimits, { roll: 300, week: 10_080, month: 43_200 })
+  },
+  days: daySeries,
+  totals: { today: total([today]), d7: total(days7), d30: total(days30), cost30: null },
+  // En modo local solo hay un equipo, siempre al dia (Limit=0: nunca "apagado").
+  devices: [
+    {
+      name: process.env.IA_TRACKER_DEVICE_NAME || 'Este equipo',
+      note: '',
+      at: now.getTime(),
+      limit: 0,
+      today: total([today]),
+      d7: total(days7),
+      d30: total(days30),
+      parts: { claude: sum(claude, days30), codex: sum(codex, days30), opencode: sum(opencode, days30), tintero: 0 }
+    }
+  ],
+  infoUrl: process.env.IA_TRACKER_INFO_URL || '',
+  offline: false,
+  updated: hhmm(now, TIME_ZONE)
+});
+
+await writeVars(OUT, text);
+console.log(text);
